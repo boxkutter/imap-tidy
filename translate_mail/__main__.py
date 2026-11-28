@@ -10,7 +10,7 @@ import sys
 import threading
 
 from . import __version__
-from .config import ConfigError, load_config
+from .config import ConfigError, env_flag, load_config
 from .translators import make_translator
 from .worker import AccountWorker
 
@@ -91,13 +91,14 @@ def main(argv=None):
     try:
         cfg = load_config(path)
         translator = make_translator(cfg.translator, os.environ)
+        html_replace = env_flag(os.environ, "HTML_REPLACE")
     except ConfigError as e:
         log.error("config error: %s", e)
         return 2
 
     t = cfg.translator
-    log.info("mail-translate %s starting: translator=%s target=%s max_chars=%s, %s account(s)",
-             __version__, t.provider, t.target_lang, t.max_chars, len(cfg.accounts))
+    log.info("mail-translate %s starting: translator=%s target=%s max_chars=%s html_replace=%s, %s account(s)",
+             __version__, t.provider, t.target_lang, t.max_chars, html_replace, len(cfg.accounts))
     for a in cfg.accounts:
         log.info("account %s: user=%s host=%s:%s watch=%s deliver=%s originals=%s skip_langs=%s "
                  "likely_langs=%s attach_original=%s process_existing=%s%s",
@@ -115,7 +116,8 @@ def main(argv=None):
     signal.signal(signal.SIGINT, on_signal)
 
     for a in cfg.accounts:
-        worker = AccountWorker(a, translator, t, state_dir=state_dir, stop_event=stop)
+        worker = AccountWorker(a, translator, t, state_dir=state_dir, stop_event=stop,
+                               html_replace=html_replace)
         # Daemon threads: a worker blocked in IDLE must not hold up shutdown.
         threading.Thread(target=worker.run, name=a.name, daemon=True).start()
 

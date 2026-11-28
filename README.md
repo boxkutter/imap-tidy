@@ -51,7 +51,9 @@ For each new message in the watched folder:
      `X-Original-Subject`, `X-Translated-From` and `X-Translated-By` are added;
    * the body is `multipart/alternative`: plain text (translation, divider,
      original text) and HTML (highlighted translation, `<hr>`, original HTML
-     with its own styles);
+     with its own styles). With `HTML_REPLACE=true` it is instead the original
+     HTML with only its text replaced (see
+     [HTML replacement](#html-replacement-html_replace));
    * hard line wraps from the sender's mail program (plain text wrapped at
      ~72-78 characters, including `format=flowed`) are undone, so the text
      fills the screen like the original does and the translator gets whole
@@ -262,6 +264,7 @@ Environment variables (`.env`):
 
 | Variable | Used for |
 |---|---|
+| `HTML_REPLACE` | `true` / `false` (default). Replace the text inside the original HTML instead of showing the translation above it; see [HTML replacement](#html-replacement-html_replace) |
 | `LOG_LEVEL` | `DEBUG`, `INFO` (default), `WARNING`, `ERROR` |
 | `PUID`, `PGID` | User/group the service runs as and owns the state files (default 99/100) |
 | `DEEPL_API_KEY`, `DEEPL_URL` | DeepL key; URL defaults to the free API (`https://api-free.deepl.com/v2/translate`), Pro is `https://api.deepl.com/v2/translate` |
@@ -301,13 +304,37 @@ set (e.g. `[sv]`), a mail detected as one of those languages is sent to the
 translator with that source language; otherwise the translator detects it
 itself (LibreTranslate on the body, so a short subject can't mislead it).
 
+## HTML replacement (`HTML_REPLACE`)
+
+By default a translated message shows the translation in a highlighted box
+with the original below it. Set `HTML_REPLACE=true` in `.env` (and restart the
+container) to get a message that **looks like the original, with the text
+translated**: the HTML is kept as is (layout, fonts, colours, images, links)
+and only the visible text is swapped.
+
+* Applies to mail that has an HTML part. Plain-text-only mail, and HTML with
+  no translatable text, use the default layout.
+* The plain-text part is derived from the translated HTML. There is no banner
+  or embedded original; the subject still carries the `[de→EN]` tag, and the
+  untouched original is in `original.eml` (`attach_original`) and in `originals`.
+* Text is translated node by node, so a sentence split by `<b>`/`<a>` is sent
+  in pieces; this can read slightly less smoothly than the default mode. Text
+  inside scripts, styles, comments (including Outlook `<!--[if mso]>` blocks),
+  `alt`/`title` attributes and text baked into images is not translated.
+* Many small texts are sent per mail (in batches of 40, repeated texts once).
+  This suits DeepL best; LibreTranslate makes one request per text, and the
+  `llm` provider may occasionally return the wrong number of sections for a
+  batch, which makes that mail fail over to the untranslated delivery.
+* `max_chars` limits the total text translated; the rest stays in the original
+  language.
+
 ## Reading the logs
 
 Everything goes to stdout: `docker compose logs -f mail-translate`. Each line
 carries the account name (`[main]` for startup):
 
 ```
-INFO    [main] mail-translate 1.2.0 starting: translator=libretranslate target=en max_chars=30000, 2 account(s)
+INFO    [main] mail-translate 1.3.0 starting: translator=libretranslate target=en max_chars=30000 html_replace=false, 2 account(s)
 INFO    [main] account personal: user=me@example.com host=mail.example.com:993 watch=Pending deliver=INBOX originals=Originals skip_langs=en likely_langs=sv ...
 INFO    [personal] connecting to mail.example.com:993 as me@example.com
 INFO    [personal] connected; watching Pending (last uid 1203, uidvalidity 1791537148)
@@ -366,8 +393,9 @@ Layout: `translate_mail/config.py` (config + validation),
 * **Truncation**: bodies longer than `max_chars` are cut before translation;
   the translation says `[… truncated for translation …]` and the full original
   is still shown below it.
-* Only the **text** of the mail is translated (the plain-text part, or text
-  extracted from HTML); the translated block loses the original formatting.
+* By default only the **text** of the mail is translated (the plain-text
+  part, or text extracted from HTML) and the translated block loses the
+  original formatting; set `HTML_REPLACE=true` to keep the HTML layout.
 * Very **short mail** (under ~20 characters of body and subject) cannot be
   identified reliably and is treated as readable.
 * Language detection decides per message; a mostly-English mail quoting a

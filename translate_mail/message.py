@@ -202,7 +202,14 @@ def _inline_parts(orig, html_s):
 
 
 def build_translated(orig, raw: bytes, subject_tr: str, body_tr: str, src: str, target: str,
-                     translator_name: str, attach_original: bool = True) -> EmailMessage:
+                     translator_name: str, attach_original: bool = True,
+                     html_translated: str | None = None) -> EmailMessage:
+    """Build the translated copy.
+
+    With `html_translated` (HTML_REPLACE) the message is the original HTML with its
+    text replaced: no banner, no embedded original; the plain-text part is derived
+    from it. Otherwise the translation is shown above the embedded original.
+    """
     text, html_s = get_bodies(orig)
     new = EmailMessage()
 
@@ -218,31 +225,35 @@ def build_translated(orig, raw: bytes, subject_tr: str, body_tr: str, src: str, 
     new["X-Translated-From"] = src
     new["X-Translated-By"] = f"mail-translate/{translator_name}"
 
-    divider = f"──── Original message ({src}) ────"
-    new.set_content(f"{body_tr}\n\n{divider}\n\n{text}\n")
+    if html_translated is not None:
+        new.set_content(html_to_text(html_translated) + "\n")
+        new.add_alternative(html_translated, subtype="html")
+    else:
+        divider = f"──── Original message ({src}) ────"
+        new.set_content(f"{body_tr}\n\n{divider}\n\n{text}\n")
 
-    html_tr = "<br>\n".join(html.escape(line) for line in body_tr.splitlines())
-    # Plain-text originals are shown in the reader's normal font and reflow to the
-    # screen width, as the mail app shows them, rather than as a monospace <pre> block.
-    original_html = (html_body_inner(html_s) if html_s
-                     else f"<div style=\"white-space:pre-wrap;overflow-wrap:anywhere\">"
-                          f"{html.escape(text)}</div>")
-    # Keep the original's <style> blocks and a mobile viewport so a newsletter's
-    # responsive layout still works once it is embedded below the translation.
-    head = ("<meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            + (html_head_styles(html_s) if html_s else ""))
-    html_out = (
-        f"<!DOCTYPE html><html><head>{head}</head><body>"
-        "<div style=\"border-left:4px solid #3b82f6;padding:8px 12px;margin-bottom:16px;"
-        "background:#f3f6fb;color:#111\">"
-        f"<div style=\"font-size:12px;color:#555;margin-bottom:6px\">"
-        f"Translated {html.escape(src)} → {html.escape(target)} by mail-translate</div>"
-        f"<div>{html_tr}</div></div>"
-        f"<hr><p style=\"color:#777;font-size:12px\"><i>{html.escape(divider)}</i></p>"
-        f"{original_html}</body></html>"
-    )
-    new.add_alternative(html_out, subtype="html")
+        html_tr = "<br>\n".join(html.escape(line) for line in body_tr.splitlines())
+        # Plain-text originals are shown in the reader's normal font and reflow to the
+        # screen width, as the mail app shows them, rather than as a monospace <pre> block.
+        original_html = (html_body_inner(html_s) if html_s
+                         else f"<div style=\"white-space:pre-wrap;overflow-wrap:anywhere\">"
+                              f"{html.escape(text)}</div>")
+        # Keep the original's <style> blocks and a mobile viewport so a newsletter's
+        # responsive layout still works once it is embedded below the translation.
+        head = ("<meta charset=\"utf-8\">"
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                + (html_head_styles(html_s) if html_s else ""))
+        html_out = (
+            f"<!DOCTYPE html><html><head>{head}</head><body>"
+            "<div style=\"border-left:4px solid #3b82f6;padding:8px 12px;margin-bottom:16px;"
+            "background:#f3f6fb;color:#111\">"
+            f"<div style=\"font-size:12px;color:#555;margin-bottom:6px\">"
+            f"Translated {html.escape(src)} → {html.escape(target)} by mail-translate</div>"
+            f"<div>{html_tr}</div></div>"
+            f"<hr><p style=\"color:#777;font-size:12px\"><i>{html.escape(divider)}</i></p>"
+            f"{original_html}</body></html>"
+        )
+        new.add_alternative(html_out, subtype="html")
 
     # Inline images (<img src="cid:...">) go into a multipart/related next to the HTML,
     # with their original Content-ID, so the embedded original renders as received.

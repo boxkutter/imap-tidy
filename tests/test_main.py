@@ -39,3 +39,11 @@ def test_state_dir_not_writable(tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("STATE_DIR", str(blocker / "state"))
     assert main([str(tmp_path / "c.yml")]) == 2
     assert "not writable" in caplog.text
+
+
+def test_html_replace_typo_fails_at_startup(tmp_path, monkeypatch, caplog):
+    cfg = tmp_path / "config.yml"
+    cfg.write_text("translator: {provider: libretranslate}\naccounts:\n  - {name: a, host: h, user: u, password: pw}\n")
+    monkeypatch.setenv("HTML_REPLACE", "ture")
+    assert main([str(cfg)]) == 2
+    assert "HTML_REPLACE" in caplog.text

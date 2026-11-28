@@ -11,6 +11,7 @@ from pathlib import Path
 
 from imapclient import IMAPClient
 
+from .htmlreplace import HtmlTemplate
 from .message import (build_error_notice, build_translated, detect_message_lang, get_bodies, parse,
                       to_bytes)
 from .translators import TranslatorError
@@ -26,6 +27,7 @@ POLL_INTERVAL = 60           # for servers without IDLE
 BACKOFF_START, BACKOFF_MAX = 5, 300
 OUTAGE_THRESHOLD = 3         # consecutive translator failures before notices are paused
 MAX_ATTEMPTS = 3             # IMAP-level retries of a single message before giving up on it
+BATCH_ITEMS, BATCH_CHARS = 40, 20000   # per translator request in HTML_REPLACE mode (DeepL allows 50 texts)
 
 
 def _s(flag):
@@ -39,10 +41,11 @@ def short(text, n=60):
 
 class AccountWorker:
     def __init__(self, account, translator, tcfg, state_dir="/state", stop_event=None,
-                 client_factory=None):
+                 client_factory=None, html_replace=False):
         self.a = account
         self.translator = translator
         self.tcfg = tcfg
+        self.html_replace = html_replace
         self.stop = stop_event or threading.Event()
         self.client_factory = client_factory or self._connect
         safe = re.sub(r"[^A-Za-z0-9._@-]", "_", f"{account.host}_{account.user}")
@@ -213,7 +216,7 @@ class AccountWorker:
             self._file_original(client, uid)
             return
 
-        text, _ = get_bodies(orig)
+        text, html_s = get_bodies(orig)
         # Languages you read count as likely too: an unsure guess between English and
         # something exotic should not cost a translation.
         lang = detect_message_lang(text, subject, self.a.likely_langs + self.a.skip_langs)
@@ -223,13 +226,21 @@ class AccountWorker:
 
         if len(text) > self.tcfg.max_chars:
             text = text[: self.tcfg.max_chars] + "\n\n[… truncated for translation …]"
+        # HTML_REPLACE: translate the text nodes of the HTML body and keep its markup.
+        tpl = HtmlTemplate(html_s) if self.html_replace and html_s else None
+        if tpl is not None and not tpl.texts:
+            tpl = None                      # nothing to replace: use the normal layout
         t0 = time.monotonic()
         try:
             # A language from likely_langs is trusted as the source, so the translator
             # doesn't second-guess it with its own (often weaker) detection.
             source = lang if lang in self.a.likely_langs else None
-            (subject_tr, body_tr), src = self.translator.translate(
-                [subject or "(no subject)", text or "(empty message)"], source=source)
+            if tpl is not None:
+                subject_tr, mapping, src = self._translate_html(subject, tpl, source)
+                body_tr = ""
+            else:
+                (subject_tr, body_tr), src = self.translator.translate(
+                    [subject or "(no subject)", text or "(empty message)"], source=source)
         except Exception as e:
             self.translator_failures += 1
             if isinstance(e, TranslatorError):
@@ -248,13 +259,45 @@ class AccountWorker:
             return
 
         new = build_translated(orig, raw, subject_tr, body_tr, src, self.tcfg.target_lang,
-                               self.translator.name, self.a.attach_original)
+                               self.translator.name, self.a.attach_original,
+                               html_translated=tpl.render(mapping) if tpl is not None else None)
         new_flags = [_s(f) for f in data.get(b"FLAGS", ())
                      if _s(f) not in (SEEN, "\\Recent", FLAG_DONE, FLAG_FAILED)] + [FLAG_DONE]
         client.append(self.a.deliver, to_bytes(new), flags=new_flags, msg_time=data.get(b"INTERNALDATE"))
         self.delivered.add(uid)
         self._file_original(client, uid)
         log.info("uid %s: translated %s→%s: %s", uid, src, self.tcfg.target_lang, short(subject))
+
+    def _translate_html(self, subject, tpl, source):
+        """Translate the subject and the template's text nodes in batches.
+
+        Returns (subject_tr, {original text: translation}, source language). Text beyond
+        `max_chars` is left in the original language.
+        """
+        texts, used = [], 0
+        for t in tpl.texts:
+            if used + len(t) > self.tcfg.max_chars:
+                log.warning("HTML text exceeds max_chars (%s); the rest stays untranslated",
+                            self.tcfg.max_chars)
+                break
+            texts.append(t)
+            used += len(t)
+        items = [subject or "(no subject)"] + texts
+        out, src, start = [], "", 0
+        while start < len(items):
+            end, chars = start, 0
+            while end < len(items) and end - start < BATCH_ITEMS and (end == start or chars + len(items[end]) <= BATCH_CHARS):
+                chars += len(items[end])
+                end += 1
+            batch = items[start:end]
+            # The first batch settles the source language; later ones reuse it.
+            res, found = self.translator.translate(batch, source=source or src or None)
+            if len(res) != len(batch):
+                raise TranslatorError(f"translator returned {len(res)} texts, expected {len(batch)}")
+            out.extend(res)
+            src = src or found
+            start = end
+        return out[0], dict(zip(texts, out[1:])), src
 
     def _file_original(self, client, uid):
         client.add_flags([uid], [SEEN])

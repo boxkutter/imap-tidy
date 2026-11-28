@@ -77,6 +77,19 @@ def expand_vars(value, env):
     return value
 
 
+def env_flag(env, name, default=False) -> bool:
+    """Read a true/false setting from the environment; typos are a startup error."""
+    raw = env.get(name)
+    if raw is None or not raw.strip():
+        return default
+    value = raw.strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    raise ConfigError(f"environment variable {name} must be true or false, got {raw!r}")
+
+
 def _check_type(where, key, value, typ):
     # bool is a subclass of int; don't let "port: true" slip through.
     if not isinstance(value, typ) or (typ is int and isinstance(value, bool)):
