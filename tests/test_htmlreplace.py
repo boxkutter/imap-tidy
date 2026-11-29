@@ -152,3 +152,13 @@ def test_html_replace_embeds_inline_images(account, tcfg, tmp_path):
     out = deliver(w, imap, to_bytes(msg))
     own = [p for p in _walk_own_parts(out) if p.get_content_maintype() == "image"]
     assert [p["Content-ID"] for p in own] == ["<logo@x>"]
+
+
+def test_script_and_style_code_with_angle_brackets_is_opaque():
+    # "<b" inside code must not be read as a tag that swallows </script>.
+    h = ("<script>if (a<b) {x=1}</script><style>p>a{c:red}</style>"
+         "<p>Hallo Welt</p><script src=x /><p>Guten Tag</p>")
+    t = HtmlTemplate(h)
+    assert t.texts == ["Hallo Welt", "Guten Tag"]
+    out = t.render({"Hallo Welt": "Hello world", "Guten Tag": "Good day"})
+    assert out == h.replace("Hallo Welt", "Hello world").replace("Guten Tag", "Good day")

@@ -334,7 +334,7 @@ Everything goes to stdout: `docker compose logs -f mail-translate`. Each line
 carries the account name (`[main]` for startup):
 
 ```
-INFO    [main] mail-translate 1.3.0 starting: translator=libretranslate target=en max_chars=30000 html_replace=false, 2 account(s)
+INFO    [main] mail-translate 1.3.1 starting: translator=libretranslate target=en max_chars=30000 html_replace=false, 2 account(s)
 INFO    [main] account personal: user=me@example.com host=mail.example.com:993 watch=Pending deliver=INBOX originals=Originals skip_langs=en likely_langs=sv ...
 INFO    [personal] connecting to mail.example.com:993 as me@example.com
 INFO    [personal] connected; watching Pending (last uid 1203, uidvalidity 1791537148)

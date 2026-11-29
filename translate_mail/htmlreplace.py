@@ -9,11 +9,14 @@ import html
 import re
 
 # Comments (incl. Outlook conditionals), CDATA, doctype/declarations, processing
-# instructions, and tags (quoted attribute values may contain ">").
+# instructions, whole <script>/<style> blocks (their code may contain "<", which
+# must not be read as a tag), and tags (quoted attribute values may contain ">").
+_ATTRS = r"""(?:"[^"]*"|'[^']*'|[^'">])*"""
 _TOKEN = re.compile(
-    r"""(<!--.*?-->|<!\[CDATA\[.*?\]\]>|<![^>]*>|<\?.*?\?>"""
-    r"""|</?[A-Za-z][^\s/>]*(?:"[^"]*"|'[^']*'|[^'">])*>)""",
-    re.S,
+    r"(<!--.*?-->|<!\[CDATA\[.*?\]\]>|<![^>]*>|<\?.*?\?>"
+    rf"|<script\b{_ATTRS}(?<!/)>.*?</script\s*>|<style\b{_ATTRS}(?<!/)>.*?</style\s*>"
+    rf"|</?[A-Za-z][^\s/>]*{_ATTRS}>)",
+    re.S | re.I,
 )
 _TAG_NAME = re.compile(r"<(/?)([A-Za-z][^\s/>]*)")
 # Elements whose content is not message text: never translated.
@@ -51,6 +54,8 @@ class HtmlTemplate:
             if not m:
                 continue            # comment, doctype, ...
             closing, name = m.group(1) == "/", m.group(2).lower()
+            if name in ("script", "style") and not closing and re.search(rf"(?i)</{name}", part):
+                continue            # a complete block, already consumed as one token
             if skip:
                 # An unclosed <head> ends where the body starts.
                 if (closing and name == skip) or (skip == "head" and name == "body"):
