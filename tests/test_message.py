@@ -1,4 +1,4 @@
-from translate_mail.message import (_walk_own_parts, unflow, unwrap, build_error_notice, build_translated, detect_lang, detect_message_lang,
+from imap_tidy.message import (_walk_own_parts, unflow, unwrap, build_error_notice, build_translated, detect_lang, detect_message_lang,
                                     get_bodies, html_to_text, parse, to_bytes)
 
 from .conftest import ENGLISH, GERMAN, make_mail
@@ -57,7 +57,7 @@ def test_subject_tagging_and_x_headers():
     assert new["Subject"] == "[de→EN] Meeting on Thursday"
     assert new["X-Original-Subject"] == "Treffen am Donnerstag"
     assert new["X-Translated-From"] == "de"
-    assert new["X-Translated-By"] == "mail-translate/deepl"
+    assert new["X-Translated-By"] == "imap-tidy/deepl"
     assert len(new.get_all("Subject")) == 1
 
 
@@ -136,8 +136,8 @@ def test_non_utf8_and_encoded_subject():
 def test_error_notice(account):
     n = parse(to_bytes(build_error_notice(account, 7, "hans@example.de", "Hallo", "Mon, 1 Jan 2024",
                                           RuntimeError("boom"), "Traceback...")))
-    assert n["From"] == "mail-translate <mail-translate@mail.example.com>"
-    assert n["Subject"] == "[mail-translate] Could not translate: Hallo"
+    assert n["From"] == "imap-tidy <imap-tidy@mail.example.com>"
+    assert n["Subject"] == "[imap-tidy] Could not translate: Hallo"
     body = n.get_content()
     for s in ("test", "7", "hans@example.de", "boom", "Traceback...", "$TranslateFailed", "INBOX"):
         assert s in body

@@ -3,8 +3,8 @@ from unittest import mock
 import pytest
 import requests
 
-from translate_mail.config import ConfigError, TranslatorConfig
-from translate_mail.translators import (LLM, DeepL, LibreTranslate, TranslatorError, make_translator,
+from imap_tidy.config import ConfigError, TranslatorConfig
+from imap_tidy.translators import (LLM, DeepL, LibreTranslate, TranslatorError, make_translator,
                                         parse_llm_output, post_json)
 
 
@@ -19,7 +19,7 @@ def resp(status=200, json_data=None, text=""):
 
 @pytest.fixture(autouse=True)
 def no_sleep():
-    with mock.patch("translate_mail.translators.time.sleep") as s:
+    with mock.patch("imap_tidy.translators.time.sleep") as s:
         yield s
 
 

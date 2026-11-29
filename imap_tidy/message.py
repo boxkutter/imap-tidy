@@ -223,7 +223,7 @@ def build_translated(orig, raw: bytes, subject_tr: str, body_tr: str, src: str, 
     new["Subject"] = f"[{src}→{target.split('-')[0].upper()}] {subject_tr}".strip()
     new["X-Original-Subject"] = orig.get("Subject", "") or ""
     new["X-Translated-From"] = src
-    new["X-Translated-By"] = f"mail-translate/{translator_name}"
+    new["X-Translated-By"] = f"imap-tidy/{translator_name}"
 
     if html_translated is not None:
         new.set_content(html_to_text(html_translated) + "\n")
@@ -248,7 +248,7 @@ def build_translated(orig, raw: bytes, subject_tr: str, body_tr: str, src: str, 
             "<div style=\"border-left:4px solid #3b82f6;padding:8px 12px;margin-bottom:16px;"
             "background:#f3f6fb;color:#111\">"
             f"<div style=\"font-size:12px;color:#555;margin-bottom:6px\">"
-            f"Translated {html.escape(src)} → {html.escape(target)} by mail-translate</div>"
+            f"Translated {html.escape(src)} → {html.escape(target)} by imap-tidy</div>"
             f"<div>{html_tr}</div></div>"
             f"<hr><p style=\"color:#777;font-size:12px\"><i>{html.escape(divider)}</i></p>"
             f"{original_html}</body></html>"
@@ -295,14 +295,14 @@ def build_translated(orig, raw: bytes, subject_tr: str, body_tr: str, src: str, 
 def build_error_notice(account, uid, orig_from, orig_subject, orig_date, error, tb, outage=False):
     """A plain-text notice appended to the account's deliver folder."""
     msg = EmailMessage()
-    msg["From"] = formataddr(("mail-translate", f"mail-translate@{account.host}"))
+    msg["From"] = formataddr(("imap-tidy", f"imap-tidy@{account.host}"))
     msg["To"] = account.user
     msg["Date"] = format_datetime(datetime.now(timezone.utc))
-    msg["Message-ID"] = make_msgid("mail-translate", domain=account.host)
+    msg["Message-ID"] = make_msgid("imap-tidy", domain=account.host)
     if outage:
-        msg["Subject"] = "[mail-translate] Translator is failing; notices paused"
+        msg["Subject"] = "[imap-tidy] Translator is failing; notices paused"
     else:
-        msg["Subject"] = f"[mail-translate] Could not translate: {orig_subject or '(no subject)'}"
+        msg["Subject"] = f"[imap-tidy] Could not translate: {orig_subject or '(no subject)'}"
 
     lines = []
     if outage:

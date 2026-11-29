@@ -1,4 +1,4 @@
-"""Entrypoint: python -m translate_mail [config.yml]
+"""Entrypoint: python -m imap_tidy [config.yml]
 
 Paths (env): DATA_DIR (default /data), STATE_DIR (default $DATA_DIR/state), CONFIG.
 """
@@ -14,7 +14,7 @@ from .config import ConfigError, env_flag, load_config
 from .translators import make_translator
 from .worker import AccountWorker
 
-log = logging.getLogger("translate_mail")
+log = logging.getLogger("imap_tidy")
 
 
 def setup_logging():
@@ -97,7 +97,7 @@ def main(argv=None):
         return 2
 
     t = cfg.translator
-    log.info("mail-translate %s starting: translator=%s target=%s max_chars=%s html_replace=%s, %s account(s)",
+    log.info("imap-tidy %s starting: translator=%s target=%s max_chars=%s html_replace=%s, %s account(s)",
              __version__, t.provider, t.target_lang, t.max_chars, html_replace, len(cfg.accounts))
     for a in cfg.accounts:
         log.info("account %s: user=%s host=%s:%s watch=%s deliver=%s originals=%s skip_langs=%s "

@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from translate_mail.__main__ import find_config, main
+from imap_tidy.__main__ import find_config, main
 
 
 @pytest.fixture(autouse=True)

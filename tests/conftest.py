@@ -3,9 +3,9 @@ from email.message import EmailMessage
 
 import pytest
 
-from translate_mail.config import Account, TranslatorConfig
-from translate_mail.message import to_bytes
-from translate_mail.translators import TranslatorError
+from imap_tidy.config import Account, TranslatorConfig
+from imap_tidy.message import to_bytes
+from imap_tidy.translators import TranslatorError
 
 GERMAN = ("Hallo Lee, vielen Dank für deine Nachricht. Ich wollte dir nur sagen, dass das Treffen "
           "am Donnerstag um zehn Uhr im Büro stattfindet. Bitte bring die Unterlagen mit.")

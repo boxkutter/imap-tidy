@@ -6,9 +6,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY translate_mail/ translate_mail/
+COPY imap_tidy/ imap_tidy/
 
 # Starts as root only to chown /data/state, then switches to PUID:PGID
-# (default 99:100, Unraid's nobody:users). See translate_mail/__main__.py.
+# (default 99:100, Unraid's nobody:users). See imap_tidy/__main__.py.
 VOLUME ["/data"]
-CMD ["python", "-m", "translate_mail"]
+CMD ["python", "-m", "imap_tidy"]

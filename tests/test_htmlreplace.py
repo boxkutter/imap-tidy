@@ -2,10 +2,10 @@ import dataclasses
 
 import pytest
 
-from translate_mail.config import ConfigError, env_flag
-from translate_mail.htmlreplace import HtmlTemplate
-from translate_mail.message import _walk_own_parts, parse, to_bytes
-from translate_mail.worker import BATCH_ITEMS, AccountWorker
+from imap_tidy.config import ConfigError, env_flag
+from imap_tidy.htmlreplace import HtmlTemplate
+from imap_tidy.message import _walk_own_parts, parse, to_bytes
+from imap_tidy.worker import BATCH_ITEMS, AccountWorker
 
 from .conftest import FakeIMAP, FakeTranslator, make_mail
 
@@ -104,7 +104,7 @@ def test_html_replace_message_looks_like_original(account, tcfg, tmp_path):
     out = deliver(w, imap, make_mail(html=HTML_MAIL))
     html_out = out.get_body(("html",)).get_content()
     assert "<p>EN(Hallo) <b>EN(Welt)</b>EN(, das Treffen ist am Donnerstag.)</p>" in html_out
-    assert "p{color:red}" in html_out and "mail-translate" not in html_out
+    assert "p{color:red}" in html_out and "imap-tidy" not in html_out
     assert "Original message" not in html_out
     plain = out.get_body(("plain",)).get_content()
     assert "EN(Welt)" in plain and "Original message" not in plain

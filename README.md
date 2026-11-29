@@ -1,4 +1,4 @@
-# mail-translate
+# imap-tidy
 
 A small headless service that runs next to a self-hosted mail server (built
 for poste.io: Haraka + Dovecot + Roundcube) and translates incoming
@@ -20,14 +20,14 @@ and your phone all see the translated version with no plugins or extra steps.
 ```
 sender ──► poste.io (Haraka → Dovecot) ──Sieve──► Pending/
                                                      │
-                                         mail-translate (IMAP IDLE)
+                                         imap-tidy (IMAP IDLE)
                                                      │
           ┌──────────────────────────┬───────────────┴───────────────┬──────────────────────────┐
           │ readable (en/skip_langs) │ foreign language              │ failure                  │
           ▼                          ▼                               ▼                          ▼
    INBOX: original, unchanged   INBOX: [de→EN] Translated subject   Originals/:            INBOX: original, unchanged
           tagged $Translated           ┌───────────────────────────┐   untouched original          tagged $TranslateFailed
-                                       │ translation (highlighted) │   (marked read)        INBOX: "[mail-translate] Could
+                                       │ translation (highlighted) │   (marked read)        INBOX: "[imap-tidy] Could
                                        └───────────────────────────┘                                not translate: ..." notice
                                        ──── Original message (de) ────
                                        original body
@@ -89,11 +89,11 @@ small files:
 
 ### Unraid 7 (Compose Manager plugin)
 
-1. Create the config file at `/mnt/user/appdata/mail-translate/config.yml`
+1. Create the config file at `/mnt/user/appdata/imap-tidy/config.yml`
    (over SMB, or `nano` on the Unraid terminal): start from
    [`config.example.yml`](config.example.yml) and fill in your accounts.
    Passwords are written as `password: ${PASS_PERSONAL}`.
-2. **Docker → Compose → Add New Stack**, name it `mail-translate`.
+2. **Docker → Compose → Add New Stack**, name it `imap-tidy`.
 3. **Edit Stack → Compose File**: paste [`docker-compose.yml`](docker-compose.yml)
    as is.
 4. **Edit Stack → Env File**: paste [`.env.example`](.env.example) and fill
@@ -111,7 +111,7 @@ To update to a new version: **Compose Pull**, then **Compose Up** (the
 startup log shows the version).
 
 State (one small JSON file per account) goes in
-`/mnt/user/appdata/mail-translate/state`, owned by `nobody:users` (99:100);
+`/mnt/user/appdata/imap-tidy/state`, owned by `nobody:users` (99:100);
 set `PUID`/`PGID` in the compose file for another owner.
 
 If the image is private (it is when the repo is private and nobody changed
@@ -123,7 +123,7 @@ that has `read:packages`.
 ### Any other Docker host
 
 Same three files: put `docker-compose.yml` and `.env` in a folder, change the
-volume path `/mnt/user/appdata/mail-translate` to a local folder, and put
+volume path `/mnt/user/appdata/imap-tidy` to a local folder, and put
 `config.yml` in that folder. Then `docker compose up -d && docker compose logs -f`.
 
 To build from source instead of pulling, replace `image:` with
@@ -137,7 +137,7 @@ manage. Add to the service:
 
 ```yaml
     configs:
-      - source: mail-translate
+      - source: imap-tidy
         target: /config.yml
 ```
 
@@ -145,7 +145,7 @@ and at the end of the file:
 
 ```yaml
 configs:
-  mail-translate:
+  imap-tidy:
     content: |
       translator:
         provider: libretranslate
@@ -157,7 +157,7 @@ configs:
 ```
 
 Two gotchas: write `$${VAR}` (double `$`) so compose leaves it for
-mail-translate to fill in, and keep the indentation: every config line must
+imap-tidy to fill in, and keep the indentation: every config line must
 be indented further than `content: |`. Editors (including Unraid's) tend to
 strip indentation on paste, which gives the error
 `additional properties 'accounts', 'defaults', 'translator' not allowed`.
@@ -301,7 +301,7 @@ server so long newsletters don't hit the 120 s request timeout. Quick test
 from the Unraid terminal:
 
 ```bash
-docker exec mail-translate python -c "import requests; print(requests.post('http://192.168.1.10:5000/translate', json={'q':'God morgon, hur mår du?','source':'auto','target':'en','format':'text'}, timeout=60).json())"
+docker exec imap-tidy python -c "import requests; print(requests.post('http://192.168.1.10:5000/translate', json={'q':'God morgon, hur mår du?','source':'auto','target':'en','format':'text'}, timeout=60).json())"
 ```
 
 **Language detection:** detection runs locally first. With `likely_langs`
@@ -338,11 +338,11 @@ and only the visible text is swapped.
 
 ## Reading the logs
 
-Everything goes to stdout: `docker compose logs -f mail-translate`. Each line
+Everything goes to stdout: `docker compose logs -f imap-tidy`. Each line
 carries the account name (`[main]` for startup):
 
 ```
-INFO    [main] mail-translate 1.3.2 starting: translator=libretranslate target=en max_chars=30000 html_replace=False, 2 account(s)
+INFO    [main] imap-tidy 1.4.0 starting: translator=libretranslate target=en max_chars=30000 html_replace=False, 2 account(s)
 INFO    [main] account personal: user=me@example.com host=mail.example.com:993 watch=Pending deliver=INBOX originals=Originals skip_langs=en likely_langs=sv ...
 INFO    [personal] connecting to mail.example.com:993 as me@example.com
 INFO    [personal] connected; watching Pending (last uid 1203, uidvalidity 1791537148)
@@ -365,8 +365,8 @@ ERROR   [work] IMAP error: abort: socket error: EOF; reconnecting in 5s
 
 Errors that concern a message reach your inbox, not just the logs:
 
-* **Per message**: a message from `mail-translate <mail-translate@<host>>`
-  with subject `[mail-translate] Could not translate: <subject>` is appended
+* **Per message**: a message from `imap-tidy <imap-tidy@<host>>`
+  with subject `[imap-tidy] Could not translate: <subject>` is appended
   to the account's `deliver` folder. It contains the account, UID, the
   original From/Subject/Date, the error and traceback.
 * **Translator outage**: after 3 consecutive translator failures on an
@@ -385,14 +385,14 @@ Errors that concern a message reach your inbox, not just the logs:
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest
-STATE_DIR=./state python -m translate_mail config.yml     # run locally
+STATE_DIR=./state python -m imap_tidy config.yml     # run locally
 ```
 
 The tests cover language detection, message building, config loading and
 validation, translator HTTP clients (mocked) and the pass-through / translate
 / failure logic against an in-memory fake IMAP server.
 
-Layout: `translate_mail/config.py` (config + validation),
+Layout: `imap_tidy/config.py` (config + validation),
 `translators.py`, `message.py` (detection, building messages), `worker.py`
 (one IMAP account), `__main__.py` (entrypoint, logging, threads).
 

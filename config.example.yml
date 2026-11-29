@@ -1,5 +1,5 @@
-# mail-translate configuration. Copy to config.yml and edit
-# (on Unraid: /mnt/user/appdata/mail-translate/config.yml).
+# imap-tidy configuration. Copy to config.yml and edit
+# (on Unraid: /mnt/user/appdata/imap-tidy/config.yml).
 # Secrets never go here: write ${VAR} and put VAR in .env.
 # Every key under `defaults:` can be overridden per account; the override
 # replaces the default (lists are not merged).

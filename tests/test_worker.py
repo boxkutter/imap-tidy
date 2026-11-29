@@ -5,8 +5,8 @@ import logging
 import pytest
 from imapclient import IMAPClient
 
-from translate_mail.message import parse
-from translate_mail.worker import FLAG_DONE, FLAG_FAILED, AccountWorker
+from imap_tidy.message import parse
+from imap_tidy.worker import FLAG_DONE, FLAG_FAILED, AccountWorker
 
 from .conftest import ENGLISH, FakeIMAP, FakeTranslator, make_mail
 
@@ -176,7 +176,7 @@ def test_without_move_capability(account, tcfg, tmp_path):
 # ---- failures ------------------------------------------------------------
 
 def notices(imap):
-    return [parse(m["raw"]) for m in imap.msgs("INBOX") if parse(m["raw"])["From"].startswith("mail-translate")]
+    return [parse(m["raw"]) for m in imap.msgs("INBOX") if parse(m["raw"])["From"].startswith("imap-tidy")]
 
 
 def test_translator_failure_delivers_original_and_notifies(account, tcfg, tmp_path, caplog):
@@ -189,7 +189,7 @@ def test_translator_failure_delivers_original_and_notifies(account, tcfg, tmp_pa
     originals = [m for m in imap.msgs("INBOX") if m["raw"] == raw]
     assert len(originals) == 1 and originals[0]["flags"] == {FLAG_FAILED}
     (n,) = notices(imap)
-    assert n["Subject"] == "[mail-translate] Could not translate: Treffen am Donnerstag"
+    assert n["Subject"] == "[imap-tidy] Could not translate: Treffen am Donnerstag"
     body = n.get_content()
     assert "service unavailable" in body and "Traceback" in body and f"UID:      {uid}" in body
     assert "FAILED" in caplog.text and "Traceback" in caplog.text
@@ -209,7 +209,7 @@ def test_failure_in_place_when_watch_is_deliver(account, tcfg, tmp_path):
 def test_malformed_mail_fails_cleanly(account, tcfg, tmp_path, monkeypatch):
     w, imap = make(account, tcfg, tmp_path)
     w.setup(imap)
-    monkeypatch.setattr("translate_mail.worker.build_translated",
+    monkeypatch.setattr("imap_tidy.worker.build_translated",
                         lambda *a, **k: (_ for _ in ()).throw(LookupError("unknown charset")))
     new_mail(w, imap, make_mail())
     assert len(notices(imap)) == 1
@@ -225,7 +225,7 @@ def test_outage_notices_are_rate_limited(account, tcfg, tmp_path, caplog):
         new_mail(w, imap, make_mail())
     subjects = [n["Subject"] for n in notices(imap)]
     assert len(subjects) == 3                                    # 2 per-message + 1 outage notice
-    assert subjects[2] == "[mail-translate] Translator is failing; notices paused"
+    assert subjects[2] == "[imap-tidy] Translator is failing; notices paused"
     assert "notice suppressed" in caplog.text
     assert sum(1 for m in imap.msgs("INBOX") if m["flags"] == {FLAG_FAILED}) == 6  # all still delivered
 

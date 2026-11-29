@@ -1,7 +1,7 @@
 import pytest
 import yaml
 
-from translate_mail.config import ConfigError, expand_vars, load_config, parse_config
+from imap_tidy.config import ConfigError, expand_vars, load_config, parse_config
 
 EXAMPLE = """
 translator:
