@@ -48,8 +48,21 @@ def test_example_loads():
 def test_shipped_example_file_is_valid(tmp_path):
     from pathlib import Path
     example = Path(__file__).parent.parent / "config.example.yml"
-    c = load_config(example, {"PASS_PERSONAL": "a", "PASS_WORK": "b"})
-    assert len(c.accounts) == 2
+    c = load_config(example, {"PASS_PERSONAL": "a"})
+    assert [a.name for a in c.accounts] == ["personal"]
+
+
+def test_example_config_and_env_template_agree():
+    """Every ${VAR} the shipped config uses must be set (uncommented) in .env.example,
+    or copying both files as shipped fails at startup."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).parent.parent
+    cfg_text = (root / "config.example.yml").read_text()
+    live = "\n".join(l for l in cfg_text.splitlines() if not l.lstrip().startswith("#"))
+    used = set(re.findall(r"\$\{([A-Za-z0-9_]+)\}", live))
+    env = {m.group(1) for m in re.finditer(r"^([A-Za-z0-9_]+)=", (root / ".env.example").read_text(), re.M)}
+    assert used and used <= env, f"missing from .env.example: {used - env}"
 
 
 def test_expand_vars_nested():

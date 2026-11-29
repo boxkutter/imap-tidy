@@ -27,10 +27,13 @@ accounts:
     user: me@example.com
     password: ${PASS_PERSONAL}
 
-  - name: work
-    host: mail.example.com
-    user: me@work-domain.com
-    password: ${PASS_WORK}
-    skip_langs: [en, sv]
-    watch: INBOX             # "simple setup": no Sieve rule, watch INBOX directly
-    deliver: INBOX
+# A second account, e.g. a work mailbox that watches INBOX directly (no Sieve rule).
+# To enable it: uncomment, and add PASS_WORK='...' to .env (a ${VAR} that is not
+# in .env is a startup error, even for a variable you never use elsewhere).
+#  - name: work
+#    host: mail.example.com
+#    user: me@work-domain.com
+#    password: ${PASS_WORK}
+#    skip_langs: [en, sv]
+#    watch: INBOX
+#    deliver: INBOX

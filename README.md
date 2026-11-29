@@ -104,6 +104,9 @@ small files:
 5. **Compose Up**, then open the stack's logs.
 
 To change the config later, edit `config.yml` and restart the container.
+Changes to `.env` (passwords, `HTML_REPLACE`, ...) need **Compose Up**, not a
+restart: only that recreates the container with the new environment, and the
+startup log shows the effective values (`html_replace=True`).
 To update to a new version: **Compose Pull**, then **Compose Up** (the
 startup log shows the version).
 
@@ -167,7 +170,9 @@ A `/config.yml` takes precedence over `/data/config.yml`.
   certificate set `verify_tls: false` (prefer fixing the certificate).
 * By default only mail arriving **after** the first start is processed. Set
   `process_existing: true` (once) to also process what is already in the
-  watched folder.
+  watched folder. It only matters on a first run: once `state/` holds a saved
+  position, it is ignored. To reprocess what is in the folder later, stop the
+  container, set `last_uid` to `0` in `state/<host>_<user>.json`, and start it.
 * Container paths: `/data` (state in `/data/state`), config read from
   `/data/config.yml` (or `/config.yml` if present); override with `CONFIG`, `DATA_DIR`,
   `STATE_DIR`. The container starts as root only to `chown` the state dir,
@@ -337,7 +342,7 @@ Everything goes to stdout: `docker compose logs -f mail-translate`. Each line
 carries the account name (`[main]` for startup):
 
 ```
-INFO    [main] mail-translate 1.3.2 starting: translator=libretranslate target=en max_chars=30000 html_replace=false, 2 account(s)
+INFO    [main] mail-translate 1.3.2 starting: translator=libretranslate target=en max_chars=30000 html_replace=False, 2 account(s)
 INFO    [main] account personal: user=me@example.com host=mail.example.com:993 watch=Pending deliver=INBOX originals=Originals skip_langs=en likely_langs=sv ...
 INFO    [personal] connecting to mail.example.com:993 as me@example.com
 INFO    [personal] connected; watching Pending (last uid 1203, uidvalidity 1791537148)
