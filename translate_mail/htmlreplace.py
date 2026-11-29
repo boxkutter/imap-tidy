@@ -21,6 +21,7 @@ _TOKEN = re.compile(
 _TAG_NAME = re.compile(r"<(/?)([A-Za-z][^\s/>]*)")
 # Elements whose content is not message text: never translated.
 _OPAQUE = {"script", "style", "head", "title", "textarea"}
+_COLUMNS = re.compile(r"\t| {3,}")
 _LETTER = re.compile(r"[^\W\d_]")
 _META_CHARSET = re.compile(r"(?is)(<meta\b[^>]*?charset\s*=\s*[\"']?)[\w.:-]+")
 
@@ -28,7 +29,9 @@ _META_CHARSET = re.compile(r"(?is)(<meta\b[^>]*?charset\s*=\s*[\"']?)[\w.:-]+")
 class HtmlTemplate:
     """An HTML document with its translatable text nodes cut out.
 
-    ``texts`` are the unique strings to translate, in document order.
+    ``texts`` are the unique strings to translate, in document order. Inside <pre>
+    the line structure matters, so each line is its own text and the line breaks,
+    indentation and blank lines are kept.
     ``render(mapping)`` puts translations back; a text missing from the mapping
     stays in the original language.
     """
@@ -38,16 +41,23 @@ class HtmlTemplate:
         self.texts: list[str] = []
         seen = set()
         skip = None                 # name of the opaque element we are inside
+        pre = 0                     # nesting depth of <pre>
         for i, part in enumerate(_TOKEN.split(html_s)):
             if i % 2 == 0:          # text between tags
-                node = None if skip else self._node(part)
-                if node is None:
+                if skip:
                     self.pieces.append(part)
                     continue
-                self.pieces.append(node)
-                if node[1] not in seen:
-                    seen.add(node[1])
-                    self.texts.append(node[1])
+                if pre:
+                    nodes = [self._pre_node(l) or l for l in part.split("\n")]
+                    self.pieces.append(("pre", nodes))
+                else:
+                    node = self._node(part)
+                    nodes = [node] if node else []
+                    self.pieces.append(node or part)
+                for _, text, _ in (n for n in nodes if isinstance(n, tuple)):
+                    if text not in seen:
+                        seen.add(text)
+                        self.texts.append(text)
                 continue
             self.pieces.append(part)
             m = _TAG_NAME.match(part)
@@ -56,6 +66,8 @@ class HtmlTemplate:
             closing, name = m.group(1) == "/", m.group(2).lower()
             if name in ("script", "style") and not closing and re.search(rf"(?i)</{name}", part):
                 continue            # a complete block, already consumed as one token
+            if name == "pre" and not skip:
+                pre = max(0, pre + (-1 if closing else 1))
             if skip:
                 # An unclosed <head> ends where the body starts.
                 if (closing and name == skip) or (skip == "head" and name == "body"):
@@ -72,13 +84,29 @@ class HtmlTemplate:
         lead, trail = s[: len(s) - len(s.lstrip())], s[len(s.rstrip()):]
         return lead, " ".join(core.split()), trail
 
+    @classmethod
+    def _pre_node(cls, line: str):
+        # Column layouts (runs of spaces / tabs inside the line) would lose their
+        # alignment once translated, so those lines stay as they are.
+        if _COLUMNS.search(line.strip()):
+            return None
+        return cls._node(line)
+
+    @staticmethod
+    def _render_node(node, translations):
+        lead, text, trail = node
+        return lead + html.escape(translations.get(text, text), quote=False) + trail
+
     def render(self, translations: dict[str, str]) -> str:
         out = []
         for p in self.pieces:
             if isinstance(p, str):
                 out.append(p)
+            elif p[0] == "pre":
+                # Untranslatable lines are kept as the raw source text.
+                out.append("\n".join(l if isinstance(l, str) else self._render_node(l, translations)
+                                     for l in p[1]))
             else:
-                lead, text, trail = p
-                out.append(lead + html.escape(translations.get(text, text), quote=False) + trail)
+                out.append(self._render_node(p, translations))
         # The rebuilt message is UTF-8; a stale <meta charset> would contradict it.
         return _META_CHARSET.sub(r"\1utf-8", "".join(out))

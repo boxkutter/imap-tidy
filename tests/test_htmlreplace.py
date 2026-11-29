@@ -162,3 +162,21 @@ def test_script_and_style_code_with_angle_brackets_is_opaque():
     assert t.texts == ["Hallo Welt", "Guten Tag"]
     out = t.render({"Hallo Welt": "Hello world", "Guten Tag": "Good day"})
     assert out == h.replace("Hallo Welt", "Hello world").replace("Guten Tag", "Good day")
+
+
+def test_pre_keeps_line_structure():
+    h = "<pre>Hallo Welt\n\n    Guten Tag\r\n-----\nName      Preis\n</pre><p>Hallo Welt</p>"
+    t = HtmlTemplate(h)
+    # One text per line; dashes and the column-aligned line are left alone.
+    assert t.texts == ["Hallo Welt", "Guten Tag"]
+    out = t.render({"Hallo Welt": "Hello world", "Guten Tag": "Good day & more"})
+    assert out == ("<pre>Hello world\n\n    Good day &amp; more\r\n-----\nName      Preis\n</pre>"
+                   "<p>Hello world</p>")
+
+
+def test_pre_with_inline_tags_and_nesting():
+    h = "<pre>Eins <b>Zwei</b>\nDrei</pre><div>Vier\nFünf</div>"
+    t = HtmlTemplate(h)
+    assert t.texts == ["Eins", "Zwei", "Drei", "Vier Fünf"]
+    out = t.render({"Eins": "One", "Zwei": "Two", "Drei": "Three", "Vier Fünf": "Four Five"})
+    assert out == "<pre>One <b>Two</b>\nThree</pre><div>Four Five</div>"

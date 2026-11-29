@@ -321,6 +321,9 @@ and only the visible text is swapped.
   in pieces; this can read slightly less smoothly than the default mode. Text
   inside scripts, styles, comments (including Outlook `<!--[if mso]>` blocks),
   `alt`/`title` attributes and text baked into images is not translated.
+* Inside `<pre>` blocks each line is translated on its own, so indentation,
+  blank lines and line breaks survive. Lines laid out in columns (runs of three
+  or more spaces, or tabs) are left as they are to keep the alignment.
 * Many small texts are sent per mail (in batches of 40, repeated texts once).
   This suits DeepL best; LibreTranslate makes one request per text, and the
   `llm` provider may occasionally return the wrong number of sections for a
@@ -334,7 +337,7 @@ Everything goes to stdout: `docker compose logs -f mail-translate`. Each line
 carries the account name (`[main]` for startup):
 
 ```
-INFO    [main] mail-translate 1.3.1 starting: translator=libretranslate target=en max_chars=30000 html_replace=false, 2 account(s)
+INFO    [main] mail-translate 1.3.2 starting: translator=libretranslate target=en max_chars=30000 html_replace=false, 2 account(s)
 INFO    [main] account personal: user=me@example.com host=mail.example.com:993 watch=Pending deliver=INBOX originals=Originals skip_langs=en likely_langs=sv ...
 INFO    [personal] connecting to mail.example.com:993 as me@example.com
 INFO    [personal] connected; watching Pending (last uid 1203, uidvalidity 1791537148)
