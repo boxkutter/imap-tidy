@@ -15,6 +15,15 @@ and your phone all see the translated version with no plugins or extra steps.
 * If anything goes wrong the mail is still delivered, untranslated, and you get
   an explanatory message in your inbox.
 
+**Contents:** [How it works](#how-it-works) ·
+[Setup](#setup) (Unraid, other Docker hosts) ·
+[Configuration](#configuration-reference) ·
+[Translators](#translator-options) ·
+[HTML replacement](#html-replacement-html_replace) ·
+[Logs](#reading-the-logs) · [Errors](#error-reporting) ·
+[Troubleshooting](#troubleshooting) · [Development](#development) ·
+[Limitations](#known-limitations)
+
 ## How it works
 
 ```
@@ -130,6 +139,11 @@ To build from source instead of pulling, replace `image:` with
 `build: https://github.com/boxkutter/imap-tidy.git#main` (or `build: .` in a
 clone).
 
+To update later: `docker compose pull && docker compose up -d`. The image is
+published as `ghcr.io/boxkutter/imap-tidy:latest` (every push to `main`),
+`:<short-sha>` (every push) and `:X.Y.Z` (when a `vX.Y.Z` tag is pushed); pin
+a tag in `docker-compose.yml` if you want updates to be deliberate.
+
 ### Alternative: config inline in the compose file
 
 Compose (v2.23+) can carry the config itself, so there is no `config.yml` to
@@ -170,9 +184,8 @@ A `/config.yml` takes precedence over `/data/config.yml`.
   certificate set `verify_tls: false` (prefer fixing the certificate).
 * By default only mail arriving **after** the first start is processed. Set
   `process_existing: true` (once) to also process what is already in the
-  watched folder. It only matters on a first run: once `state/` holds a saved
-  position, it is ignored. To reprocess what is in the folder later, stop the
-  container, set `last_uid` to `0` in `state/<host>_<user>.json`, and start it.
+  watched folder (first run only; to redo it later, see
+  [Troubleshooting](#troubleshooting)).
 * Container paths: `/data` (state in `/data/state`), config read from
   `/data/config.yml` (or `/config.yml` if present); override with `CONFIG`, `DATA_DIR`,
   `STATE_DIR`. The container starts as root only to `chown` the state dir,
@@ -312,8 +325,8 @@ itself (LibreTranslate on the body, so a short subject can't mislead it).
 ## HTML replacement (`HTML_REPLACE`)
 
 By default a translated message shows the translation in a highlighted box
-with the original below it. Set `HTML_REPLACE=true` in `.env` (and restart the
-container) to get a message that **looks like the original, with the text
+with the original below it. Set `HTML_REPLACE=true` in `.env` and run **Compose Up**
+(a plain restart does not re-read `.env`) to get a message that **looks like the original, with the text
 translated**: the HTML is kept as is (layout, fonts, colours, images, links)
 and only the visible text is swapped.
 
@@ -379,6 +392,24 @@ Errors that concern a message reach your inbox, not just the logs:
   retried with exponential backoff from 5 s up to 5 minutes. They obviously
   cannot be reported by mail.
 
+## Troubleshooting
+
+| Symptom (in `docker logs imap-tidy`) | Cause and fix |
+|---|---|
+| `environment variable ${PASS_X} is not set` | `config.yml` refers to `${PASS_X}` but `.env` does not define it. Add it, or remove/comment out the account that uses it. Commented-out lines in `config.yml` are ignored. Then **Compose Up**: a restart does not re-read `.env`. |
+| `config file not found: /data/config.yml` | The host folder mounted at `/data` has no `config.yml` (wrong folder, or the file is named differently). Check `docker exec imap-tidy ls -la /data`. |
+| Changes to `config.yml` have no effect | A `/config.yml` (inline compose config) takes precedence over `/data/config.yml`; also check the `CONFIG` variable. Edit the one actually in use, then restart. |
+| `html_replace=False` after setting `HTML_REPLACE=true` | The container was not recreated. Run **Compose Up**; the startup line shows the effective value. |
+| Startup line lacks a setting you expect | You are running an older image. **Compose Pull**, then **Compose Up**, and check the version in the startup line. |
+| `state directory ... is not writable` | The appdata folder is not writable by `PUID:PGID` (default 99:100). Fix the owner or set `PUID`/`PGID`. |
+| `connected; watching ...` but nothing happens to mail already there | By design: only mail arriving after the first start is processed. To reprocess, see below. |
+| Repeated `IMAP error ... reconnecting` | Wrong host, port or password, or the server is down. Retries back off up to 5 minutes. |
+
+**Reprocessing mail already in the watched folder:** `process_existing: true`
+only applies when there is no saved position. Later, stop the container, set
+`"last_uid": 0` in `state/<host>_<user>.json`, and start it. Everything still
+in the watched folder is then processed again.
+
 ## Development
 
 ```bash
@@ -389,11 +420,12 @@ STATE_DIR=./state python -m imap_tidy config.yml     # run locally
 ```
 
 The tests cover language detection, message building, config loading and
-validation, translator HTTP clients (mocked) and the pass-through / translate
+validation, HTML text replacement, translator HTTP clients (mocked) and the pass-through / translate
 / failure logic against an in-memory fake IMAP server.
 
 Layout: `imap_tidy/config.py` (config + validation),
-`translators.py`, `message.py` (detection, building messages), `worker.py`
+`translators.py`, `message.py` (detection, building messages),
+`htmlreplace.py` (HTML_REPLACE: swap text nodes, keep markup), `worker.py`
 (one IMAP account), `__main__.py` (entrypoint, logging, threads).
 
 ## Known limitations
