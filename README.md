@@ -445,3 +445,7 @@ Layout: `imap_tidy/config.py` (config + validation),
   must be applied in your client, because server-side filters run first.
 * Mail is processed in UID order, one message at a time per account; a slow
   translator delays the rest of that account's queue.
+
+## License
+
+[MIT](LICENSE).
